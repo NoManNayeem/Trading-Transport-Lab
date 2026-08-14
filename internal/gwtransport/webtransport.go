@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/quic-go/quic-go/http3"
 	"github.com/quic-go/webtransport-go"
@@ -137,6 +138,16 @@ func (ws *WebTransportServer) ListenAndServe() error {
 		go s.readStream()
 		go s.readDatagrams(ctx)
 		ws.Run(ctx, s)
+		// Graceful shutdown: close the send side of the reliable stream so the
+		// final DONE frame is flushed with a FIN (an abrupt session
+		// CloseWithError would discard buffered stream data and the client would
+		// see a SessionError instead of DONE). Then wait briefly for the client
+		// to close the session before tearing it down.
+		_ = s.stream.Close()
+		select {
+		case <-ctx.Done():
+		case <-time.After(3 * time.Second):
+		}
 		s.Close()
 	})
 	wt.H3.Handler = mux

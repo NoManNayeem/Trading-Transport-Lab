@@ -5,14 +5,61 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"os"
+	"strconv"
 	"sync"
 
 	"github.com/coder/websocket"
+	"github.com/pion/ice/v4"
 	"github.com/pion/webrtc/v4"
 	"github.com/tradingtransportlab/ttl/internal/wire"
 	pb "github.com/tradingtransportlab/ttl/packages/protocol/genpb/ttl/v1"
 )
+
+var (
+	webrtcAPIOnce sync.Once
+	webrtcAPIInst *webrtc.API
+	webrtcAPIErr  error
+)
+
+// webrtcAPI builds a single shared Pion API whose ICE uses a FIXED UDP port
+// (via a UDP mux) and advertises a host-reachable IP (NAT1To1). This is what
+// makes browser↔gateway WebRTC work behind Docker: the browser reaches the
+// signaling WebSocket on :8080, but the actual ICE/SCTP data path needs a UDP
+// port that is published to the host — ephemeral ports are not, so without this
+// the DataChannels never open. mDNS QueryOnly additionally lets us resolve the
+// browser's ".local" candidates. Env: TTL_WEBRTC_UDP_PORT (default 8444),
+// TTL_WEBRTC_IP (advertised host candidate IP, default 127.0.0.1).
+func webrtcAPI() (*webrtc.API, error) {
+	webrtcAPIOnce.Do(func() {
+		se := webrtc.SettingEngine{}
+		se.SetICEMulticastDNSMode(ice.MulticastDNSModeQueryOnly)
+
+		port := 8444
+		if v := os.Getenv("TTL_WEBRTC_UDP_PORT"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				port = n
+			}
+		}
+		conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: port})
+		if err != nil {
+			webrtcAPIErr = fmt.Errorf("webrtc ICE UDP mux on :%d: %w", port, err)
+			return
+		}
+		se.SetICEUDPMux(webrtc.NewICEUDPMux(nil, conn))
+
+		ip := os.Getenv("TTL_WEBRTC_IP")
+		if ip == "" {
+			ip = "127.0.0.1"
+		}
+		se.SetNAT1To1IPs([]string{ip}, webrtc.ICECandidateTypeHost)
+
+		webrtcAPIInst = webrtc.NewAPI(webrtc.WithSettingEngine(se))
+	})
+	return webrtcAPIInst, webrtcAPIErr
+}
 
 // Data channel labels. The browser (offerer) creates both. "orders" is
 // ordered+reliable (TCP-like); "market-data" is unordered with maxRetransmits=0
@@ -118,7 +165,11 @@ func WebRTCSignalingHandler(run func(context.Context, Session)) http.Handler {
 		defer wsConn.Close(websocket.StatusNormalClosure, "")
 		ctx := r.Context()
 
-		pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+		api, err := webrtcAPI()
+		if err != nil {
+			return
+		}
+		pc, err := api.NewPeerConnection(webrtc.Configuration{})
 		if err != nil {
 			return
 		}

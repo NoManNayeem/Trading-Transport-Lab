@@ -72,6 +72,15 @@ func (c *wtConn) SendDatagram(env *pb.Envelope) error {
 }
 
 func (c *wtConn) Recv() (*pb.Envelope, error) {
+	// Prefer buffered messages over a pending error: on graceful shutdown the
+	// server sends DONE and then FINs the stream, so the DONE frame is already
+	// in inbox when EOF lands in errc — draining inbox first avoids losing it to
+	// a select race.
+	select {
+	case env := <-c.inbox:
+		return env, nil
+	default:
+	}
 	select {
 	case env := <-c.inbox:
 		return env, nil

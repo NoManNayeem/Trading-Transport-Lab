@@ -1,0 +1,16 @@
+# Keep the build context small and reproducible.
+.git
+**/node_modules
+**/dist
+bin/
+data/raw/*.jsonl
+data/processed/*.json
+data/*.db
+data/*.db-shm
+data/*.db-wal
+report.html
+screenshots/
+*.log
+.DS_Store
+# Certs are bind-mounted at runtime, not baked into the image.
+infra/certs/

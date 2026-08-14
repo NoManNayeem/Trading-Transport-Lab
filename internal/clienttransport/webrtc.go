@@ -169,6 +169,12 @@ func (c *wrtcConn) SendDatagram(env *pb.Envelope) error {
 }
 
 func (c *wrtcConn) Recv() (*pb.Envelope, error) {
+	// Prefer buffered messages over a pending error (see wtConn.Recv).
+	select {
+	case env := <-c.inbox:
+		return env, nil
+	default:
+	}
 	select {
 	case env := <-c.inbox:
 		return env, nil

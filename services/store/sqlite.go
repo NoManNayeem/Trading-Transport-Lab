@@ -98,20 +98,72 @@ func (d *DB) Save(res metrics.Result) (int64, error) {
 
 // RunSummary is a row from the runs table for listing/compare.
 type RunSummary struct {
-	RunID        int64
-	ExperimentID string
-	Transport    string
-	Profile      string
-	ClockSync    string
-	DurationSec  float64
-	Received     uint64
-	LossPercent  float64
-	MsgsPerSec   float64
-	P50Ns        int64
-	P95Ns        int64
-	P99Ns        int64
-	P999Ns       int64
-	CreatedAt    string
+	RunID        int64   `json:"run_id"`
+	ExperimentID string  `json:"experiment_id"`
+	Transport    string  `json:"transport"`
+	Profile      string  `json:"profile"`
+	ClockSync    string  `json:"clock_sync"`
+	DurationSec  float64 `json:"duration_sec"`
+	Received     uint64  `json:"received"`
+	LossPercent  float64 `json:"loss_percent"`
+	MsgsPerSec   float64 `json:"msgs_per_sec"`
+	P50Ns        int64   `json:"p50_ns"`
+	P95Ns        int64   `json:"p95_ns"`
+	P99Ns        int64   `json:"p99_ns"`
+	P999Ns       int64   `json:"p999_ns"`
+	CreatedAt    string  `json:"created_at"`
+}
+
+// StreamRow is a per-(type,channel) row for a run.
+type StreamRow struct {
+	Type        string  `json:"type"`
+	Channel     string  `json:"channel"`
+	Sent        uint64  `json:"sent"`
+	Received    uint64  `json:"received"`
+	Missing     uint64  `json:"missing"`
+	Duplicate   uint64  `json:"duplicate"`
+	Reordered   uint64  `json:"reordered"`
+	LossPercent float64 `json:"loss_percent"`
+	MsgsPerSec  float64 `json:"msgs_per_sec"`
+	P50Ns       int64   `json:"p50_ns"`
+	P99Ns       int64   `json:"p99_ns"`
+	P999Ns      int64   `json:"p999_ns"`
+}
+
+// RunDetail is a run plus its per-stream rows (for the API / reports page).
+type RunDetail struct {
+	RunSummary
+	Streams []StreamRow `json:"streams"`
+}
+
+// ListWithStreams returns the most recent runs (newest first) with their streams.
+func (d *DB) ListWithStreams(limit int) ([]RunDetail, error) {
+	runs, err := d.List(limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RunDetail, 0, len(runs))
+	for _, r := range runs {
+		rows, err := d.sql.Query(
+			`SELECT type,channel,sent,received,missing,duplicate,reordered,loss_percent,msgs_per_sec,p50_ns,p99_ns,p999_ns
+			 FROM streams WHERE run_id = ?`, r.RunID)
+		if err != nil {
+			return nil, err
+		}
+		var streams []StreamRow
+		for rows.Next() {
+			var s StreamRow
+			if err := rows.Scan(&s.Type, &s.Channel, &s.Sent, &s.Received, &s.Missing, &s.Duplicate,
+				&s.Reordered, &s.LossPercent, &s.MsgsPerSec, &s.P50Ns, &s.P99Ns, &s.P999Ns); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			streams = append(streams, s)
+		}
+		rows.Close()
+		out = append(out, RunDetail{RunSummary: r, Streams: streams})
+	}
+	return out, nil
 }
 
 // List returns the most recent runs (newest first), up to limit.

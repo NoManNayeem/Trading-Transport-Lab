@@ -1,4 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  FiPlay, FiSquare, FiTrendingUp, FiClipboard, FiShield, FiArrowUp, FiArrowDown,
+} from "react-icons/fi";
 import { startLive, CLASS_NAMES, type Snapshot, type LiveHandle } from "./live";
 import { MessageType } from "./protocol";
 
@@ -16,14 +19,19 @@ const SYMBOLS = [
 
 interface BlotterRow { id: number; side: string; sym: string; qty: number; px: string; }
 
-export function Terminal({ host }: { host: string }) {
-  const [transport, setTransport] = useState("webtransport");
+export function Terminal({ host, autostart = false }: { host: string; autostart?: boolean }) {
+  const [transport, setTransport] = useState("websocket");
   const [running, setRunning] = useState(false);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [blotter, setBlotter] = useState<BlotterRow[]>([]);
   const handle = useRef<LiveHandle | null>(null);
   const lastOrders = useRef(0);
   const rowId = useRef(0);
+
+  useEffect(() => {
+    if (autostart) void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autostart]);
 
   const md = () => snap?.perClass[CLASS_NAMES[MessageType.MARKET_DATA]];
   const ord = () => snap?.perClass[CLASS_NAMES[MessageType.NEW_ORDER]];
@@ -85,14 +93,15 @@ export function Terminal({ host }: { host: string }) {
             <option value="webrtc">webrtc</option>
             <option value="webtransport">webtransport</option>
           </select>
-          {!running ? <button className="primary" onClick={start}>Start feed</button> : <button onClick={stop}>Stop</button>}
+          {!running ? <button className="primary" onClick={start}><FiPlay /> Start feed</button> : <button className="danger" onClick={stop}><FiSquare /> Stop</button>}
+          {running && <span className="live"><span className="dot" /> LIVE</span>}
           {snap && <span className="hint">{snap.totalCount.toLocaleString()} msgs · {Math.round(snap.totalRate).toLocaleString()} msg/s</span>}
         </div>
       </div>
 
       <div className="term-grid">
         <div className="card">
-          <h3>Market data</h3>
+          <h3><FiTrendingUp /> Market data</h3>
           <table>
             <thead><tr><th>Symbol</th><th>Price</th><th>Δ</th></tr></thead>
             <tbody>
@@ -103,7 +112,7 @@ export function Terminal({ host }: { host: string }) {
                   <tr key={s.sym}>
                     <td className="transport-name">{s.sym}</td>
                     <td>{p.toFixed(2)}</td>
-                    <td className={up ? "status ok" : "status error"}>{up ? "▲" : "▼"}</td>
+                    <td className={up ? "up" : "down"}>{up ? <FiArrowUp /> : <FiArrowDown />}</td>
                   </tr>
                 );
               })}
@@ -113,14 +122,14 @@ export function Terminal({ host }: { host: string }) {
         </div>
 
         <div className="card">
-          <h3>Order blotter</h3>
+          <h3><FiClipboard /> Order blotter</h3>
           <table>
             <thead><tr><th>Side</th><th>Symbol</th><th>Qty</th><th>Px</th></tr></thead>
             <tbody>
               {blotter.length === 0 && <tr><td colSpan={4} className="hint">waiting for orders…</td></tr>}
               {blotter.map((r) => (
-                <tr key={r.id}>
-                  <td className={r.side === "BUY" ? "status ok" : "status error"}>{r.side}</td>
+                <tr key={r.id} className="blotter-row">
+                  <td className={r.side === "BUY" ? "up" : "down"}>{r.side}</td>
                   <td>{r.sym}</td><td>{r.qty}</td><td>{r.px}</td>
                 </tr>
               ))}
@@ -129,7 +138,7 @@ export function Terminal({ host }: { host: string }) {
         </div>
 
         <div className="card">
-          <h3>Positions & risk</h3>
+          <h3><FiShield /> Positions & risk</h3>
           <ul className="features">
             <li><span className="name">Orders</span> <b>{ord()?.count?.toLocaleString() ?? 0}</b></li>
             <li><span className="name">Executions</span> <b>{exe()?.count?.toLocaleString() ?? 0}</b></li>

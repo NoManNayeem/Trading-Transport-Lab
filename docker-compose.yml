@@ -12,6 +12,7 @@ services:
     ports:
       - "8080:8080"       # WebSocket + WebRTC signaling (TCP)
       - "8443:8443/udp"   # WebTransport / HTTP-3 (QUIC/UDP)
+      - "8444:8444/udp"   # WebRTC ICE (fixed UDP mux port — must be published so the browser can reach the data path)
     volumes:
       - ./infra/certs:/app/infra/certs:ro
       - ./data:/app/data
@@ -23,6 +24,8 @@ services:
       TTL_KEY: "/app/infra/certs/localhost-key.pem"
       TTL_CERT_HASH: "/app/infra/certs/localhost.hash"
       TTL_PROFILES: "/app/experiments"
+      TTL_WEBRTC_UDP_PORT: "8444"
+      TTL_WEBRTC_IP: "127.0.0.1" # advertised host candidate; browser reaches localhost:8444/udp
 
   web:
     build:
@@ -41,7 +44,9 @@ services:
       POSTGRES_PASSWORD: ttl
       POSTGRES_DB: ttl
     ports: ["5432:5432"]
-    volumes: ["pgdata:/var/lib/postgresql/data"]
+    # PG18+ images store data in a subdirectory of /var/lib/postgresql, so the
+    # volume must mount there (not /var/lib/postgresql/data).
+    volumes: ["pgdata:/var/lib/postgresql"]
 
   prometheus:
     # Researched current: prom/prometheus:v3.13 (LTS). Use :latest for pullability.

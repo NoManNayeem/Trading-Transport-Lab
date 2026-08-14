@@ -6,16 +6,26 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/tradingtransportlab/ttl/internal/gwtransport"
 	"github.com/tradingtransportlab/ttl/internal/runner"
+	"github.com/tradingtransportlab/ttl/services/store"
 )
+
+// cors adds the headers the COEP:require-corp browser page needs to read a
+// cross-origin (5173 → 8080) API response.
+func cors(w http.ResponseWriter) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
+}
 
 func getenv(k, def string) string {
 	if v := os.Getenv(k); v != "" {
@@ -31,6 +41,7 @@ func main() {
 		certFile    = getenv("TTL_CERT", "infra/certs/localhost.pem")
 		keyFile     = getenv("TTL_KEY", "infra/certs/localhost-key.pem")
 		profilesDir = getenv("TTL_PROFILES", "experiments")
+		dbPath      = getenv("TTL_DB", "data/ttl.db")
 	)
 
 	// Workload handler: on START, generate the requested profile server→client
@@ -66,6 +77,33 @@ func main() {
 		}
 		_, _ = w.Write(b)
 	})
+
+	// Results API — lets the FE Reports page read stored runs (from SQLite).
+	// This is control-plane data, served over HTTP, separate from the data
+	// plane (PRD §26-27). Returns [] when no runs exist yet.
+	mux.HandleFunc("/api/results", func(w http.ResponseWriter, r *http.Request) {
+		cors(w)
+		w.Header().Set("Content-Type", "application/json")
+		limit := 50
+		if q := r.URL.Query().Get("limit"); q != "" {
+			if n, err := strconv.Atoi(q); err == nil && n > 0 {
+				limit = n
+			}
+		}
+		db, err := store.Open(dbPath)
+		if err != nil {
+			_, _ = w.Write([]byte("[]"))
+			return
+		}
+		defer db.Close()
+		runs, err := db.ListWithStreams(limit)
+		if err != nil || runs == nil {
+			_, _ = w.Write([]byte("[]"))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(runs)
+	})
+
 	httpSrv := &http.Server{Addr: httpAddr, Handler: mux}
 
 	// WebTransport server (separate UDP/QUIC listener).

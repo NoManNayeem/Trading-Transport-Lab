@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { FiSearch, FiPlay, FiCpu } from "react-icons/fi";
 import { connect, type BrowserConn } from "./transports";
 import { MessageType, nowNs, type TransportSupport } from "./protocol";
+import { TransportIcon, StatusPill, Badge } from "./ui";
 
 type Row = { status: string; detail: string };
 const TRANSPORTS = ["websocket", "webrtc", "webtransport"] as const;
@@ -77,13 +79,13 @@ export function Benchmark({ support, host }: { support: TransportSupport; host: 
   return (
     <div>
       <section className="card">
-        <h3>Feature detection (PRD §10)</h3>
+        <h3><FiCpu /> Feature detection (PRD §10)</h3>
         <ul className="features">
-          <li><span className="name">WebSocket</span> {badge(support.websocket)}</li>
-          <li><span className="name">WebRTC</span> {badge(support.webrtc)}</li>
-          <li><span className="name">WebTransport</span> {badge(support.webtransport)}</li>
+          <li><span className="name">WebSocket</span> <Badge ok={support.websocket} /></li>
+          <li><span className="name">WebRTC</span> <Badge ok={support.webrtc} /></li>
+          <li><span className="name">WebTransport</span> <Badge ok={support.webtransport} /></li>
           <li>
-            <span className="name">crossOriginIsolated</span> {badge(support.crossOriginIsolated)}
+            <span className="name">crossOriginIsolated</span> <Badge ok={support.crossOriginIsolated} />
             <span className="hint">{support.crossOriginIsolated ? "5µs" : "100µs"} performance.now() resolution</span>
           </li>
         </ul>
@@ -99,12 +101,12 @@ export function Benchmark({ support, host }: { support: TransportSupport; host: 
               const status = available ? r?.status ?? "—" : "unsupported";
               return (
                 <tr key={t}>
-                  <td className="transport-name">{t}</td>
+                  <td className={`transport-name tn-${t}`}><TransportIcon t={t} />{t}</td>
                   <td>
-                    <button className="primary" disabled={!available} onClick={() => probe(t)}>Probe RTT</button>
-                    <button disabled={!available} onClick={() => runWorkload(t)}>Run workload</button>
+                    <button className="primary" disabled={!available} onClick={() => probe(t)}><FiSearch /> Probe RTT</button>
+                    <button disabled={!available} onClick={() => runWorkload(t)}><FiPlay /> Run workload</button>
                   </td>
-                  <td><span className={`status ${status.replace(/[^a-z]/gi, "").toLowerCase()}`}>{status}</span></td>
+                  <td><StatusPill status={status} /></td>
                   <td className="detail">{r?.detail ?? ""}</td>
                 </tr>
               );
@@ -117,6 +119,3 @@ export function Benchmark({ support, host }: { support: TransportSupport; host: 
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-function badge(b: boolean) {
-  return <span className={`badge ${b ? "yes" : "no"}`}><span className="dot" />{b ? "yes" : "no"}</span>;
-}

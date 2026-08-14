@@ -32,11 +32,18 @@ func reportCmd() *cobra.Command {
 			if len(res) == 0 {
 				return fmt.Errorf("no results found")
 			}
-			html, err := renderReport(res)
-			if err != nil {
-				return err
+			// A .svg output renders a browserless, README-embeddable image; any
+			// other extension produces the interactive HTML report.
+			var content string
+			if strings.HasSuffix(output, ".svg") {
+				content = renderReportSVG(res)
+			} else {
+				content, err = renderReport(res)
+				if err != nil {
+					return err
+				}
 			}
-			if err := os.WriteFile(output, []byte(html), 0o644); err != nil {
+			if err := os.WriteFile(output, []byte(content), 0o644); err != nil {
 				return err
 			}
 			fmt.Printf("wrote %s (%d results)\n", output, len(res))
@@ -270,3 +277,84 @@ func markBest(rows []overviewRow) {
 
 func shortType(s string) string { return strings.TrimPrefix(s, "MESSAGE_TYPE_") }
 func shortChan(s string) string { return strings.TrimPrefix(s, "CHANNEL_") }
+
+func transportColor(t string) string {
+	switch t {
+	case "websocket":
+		return "#5b8cff"
+	case "webrtc":
+		return "#3fd07f"
+	case "webtransport":
+		return "#a371f7"
+	}
+	return "#9aa3b6"
+}
+
+// renderReportSVG produces a standalone, browserless SVG report (title + one
+// grouped bar chart per metric). SVG renders in GitHub READMEs and any viewer.
+func renderReportSVG(res []metrics.Result) string {
+	type metricDef struct {
+		title, unit string
+		val         func(metrics.Result) float64
+	}
+	metrics4 := []metricDef{
+		{"p50 latency", "ms", func(r metrics.Result) float64 { return msf(r.Overall.Latency.P50Ns) }},
+		{"p99 latency", "ms", func(r metrics.Result) float64 { return msf(r.Overall.Latency.P99Ns) }},
+		{"p99.9 latency", "ms", func(r metrics.Result) float64 { return msf(r.Overall.Latency.P999Ns) }},
+		{"throughput", "msg/s", func(r metrics.Result) float64 { return r.Overall.MsgsPerSec }},
+	}
+
+	const W = 900
+	const rowH = 26
+	const labelW = 210
+	const barMax = float64(W - labelW - 120)
+	const pad = 24
+	sectionH := func(n int) int { return 34 + n*rowH + 14 }
+
+	var b strings.Builder
+	totalH := 90
+	for range metrics4 {
+		totalH += sectionH(len(res))
+	}
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="ui-sans-serif,system-ui,sans-serif">`, W, totalH, W, totalH)
+	fmt.Fprintf(&b, `<rect width="%d" height="%d" rx="14" fill="#0b0d12"/>`, W, totalH)
+	fmt.Fprintf(&b, `<text x="%d" y="40" fill="#e8ebf2" font-size="22" font-weight="700">Trading Transport Lab — Benchmark Report</text>`, pad)
+	fmt.Fprintf(&b, `<text x="%d" y="64" fill="#9aa3b6" font-size="13">%d runs · compare p99 / p99.9 and jitter, not the mean (PRD §39)</text>`, pad, len(res))
+
+	y := 90
+	for _, m := range metrics4 {
+		max := 0.0
+		for _, r := range res {
+			if v := m.val(r); v > max {
+				max = v
+			}
+		}
+		if max == 0 {
+			max = 1
+		}
+		fmt.Fprintf(&b, `<text x="%d" y="%d" fill="#e8ebf2" font-size="15" font-weight="650">%s</text>`, pad, y+18, m.title)
+		ry := y + 34
+		for _, r := range res {
+			v := m.val(r)
+			bw := v / max * barMax
+			label := fmt.Sprintf("%s/%s", r.Transport, r.ExperimentID)
+			if len(label) > 30 {
+				label = label[:30]
+			}
+			fmt.Fprintf(&b, `<text x="%d" y="%d" text-anchor="end" fill="#9aa3b6" font-size="12" font-family="ui-monospace,monospace">%s</text>`,
+				labelW, ry+13, template.HTMLEscapeString(label))
+			fmt.Fprintf(&b, `<rect x="%d" y="%d" width="%.1f" height="%d" rx="4" fill="%s"/>`,
+				labelW+10, ry+3, bw, rowH-10, transportColor(r.Transport))
+			valStr := fmt.Sprintf("%.3f", v)
+			if v >= 1000 {
+				valStr = fmt.Sprintf("%.0f", v)
+			}
+			fmt.Fprintf(&b, `<text x="%.1f" y="%d" fill="#e8ebf2" font-size="12" font-family="ui-monospace,monospace">%s %s</text>`,
+				float64(labelW+16)+bw, ry+13, valStr, m.unit)
+			ry += rowH
+		}
+		y += sectionH(len(res))
+	}
+	b.WriteString(`</svg>`)
+	return b.String()
+}
