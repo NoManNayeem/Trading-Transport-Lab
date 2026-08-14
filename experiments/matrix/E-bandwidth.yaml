@@ -1,0 +1,14 @@
+# Experiment E — Bandwidth constraints (PRD §16). Congestion and queueing.
+name: E-bandwidth
+description: Sweep bandwidth cap (tbf) to study congestion and queueing.
+workload: baseline-50ms
+transports: [websocket, webrtc, webtransport]
+repetitions: 10
+sweep:
+  param: bandwidth_mbps
+  values: [1, 5, 10, 50, 100]
+network:
+  latency_ms: 25
+  jitter_ms: 0
+  loss_percent: 0
+  bandwidth_mbps: 100

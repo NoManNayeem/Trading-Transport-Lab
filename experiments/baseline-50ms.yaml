@@ -1,0 +1,24 @@
+# PRD §37 — the example first experiment profile.
+name: baseline-50ms
+duration_seconds: 60
+random_seed: 42
+
+market_data:
+  rate_per_second: 50000
+  message_size_bytes: 256
+  reliable: true
+
+orders:
+  rate_per_second: 1000
+  message_size_bytes: 192
+  reliable: true
+
+executions:
+  rate_per_second: 1000
+  message_size_bytes: 220
+  reliable: true
+
+risk:
+  rate_per_second: 100
+  message_size_bytes: 128
+  reliable: true

@@ -1,0 +1,45 @@
+# ---- Dev certificates — never commit private keys (PRD §29) ----
+infra/certs/*.pem
+infra/certs/*.key
+infra/certs/*.hash
+
+# ---- Node / frontend ----
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+apps/web/dist/
+apps/dashboard/dist/
+
+# ---- Docs ----
+docs/
+
+# ---- Go ----
+/bin/
+*.test
+*.out
+coverage.txt
+
+# ---- Experiment artifacts (regenerated per run) ----
+data/raw/*.jsonl
+data/processed/*.json
+data/*.db
+data/*.db-shm
+data/*.db-wal
+report.html
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# ---- Screenshots: keep committed images, ignore only scratch/tmp ----
+screenshots/*.tmp
+screenshots/scratch/
+
+# ---- Local env / OS / editors ----
+.env
+.env.local
+.env.*.local
+.DS_Store
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,15 @@
+# Experiment A — Baseline (PRD §16). Pure application/transport overhead.
+name: A-baseline
+description: No impairment. Measures pure application/transport overhead.
+workload: baseline-50ms
+transports: [websocket, webrtc, webtransport]
+repetitions: 10
+# Swept axis: none (single cell).
+sweep:
+  param: loss_percent
+  values: [0]
+network:
+  latency_ms: 0
+  jitter_ms: 0
+  loss_percent: 0
+  bandwidth_mbps: 0 # 0 = unlimited

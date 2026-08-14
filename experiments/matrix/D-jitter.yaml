@@ -1,0 +1,14 @@
+# Experiment D — Jitter (PRD §16). Tail latency and jitter.
+name: D-jitter
+description: Sweep delay jitter to study tail latency per transport.
+workload: baseline-50ms
+transports: [websocket, webrtc, webtransport]
+repetitions: 10
+sweep:
+  param: jitter_ms
+  values: [0, 5, 10, 25, 50]
+network:
+  latency_ms: 50
+  jitter_ms: 0
+  loss_percent: 0
+  bandwidth_mbps: 0

@@ -1,0 +1,13 @@
+version: v2
+plugins:
+  # Go — protobuf-go opaque API (lower GC pressure, recommended under Edition 2024).
+  - remote: buf.build/protocolbuffers/go:v1.36.6
+    out: packages/protocol/genpb
+    opt:
+      - paths=source_relative
+      - default_api_level=API_OPAQUE
+  # TypeScript — protobuf-es v2 for the browser + dashboard.
+  - remote: buf.build/bufbuild/es:v2.6.0
+    out: apps/web/src/gen
+    opt:
+      - target=ts

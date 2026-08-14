@@ -1,0 +1,17 @@
+# Browser client image. Build context is the repo root. apps/web is
+# self-contained (its package.json carries all deps; generated protobuf-es code
+# is committed under apps/web/src/gen), so we don't need the npm workspace here.
+FROM node:22-slim AS build
+WORKDIR /app
+COPY apps/web/package.json ./
+RUN npm install
+COPY apps/web/ ./
+RUN npm run build
+
+FROM node:22-slim
+WORKDIR /app
+COPY --from=build /app ./
+EXPOSE 5173
+# vite preview serves the production build with the COOP/COEP headers from
+# vite.config.ts (needed for the 5µs clock / crossOriginIsolated).
+CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "5173"]

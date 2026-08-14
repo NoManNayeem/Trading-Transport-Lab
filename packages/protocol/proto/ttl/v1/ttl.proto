@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package ttl.v1;
+
+option go_package = "github.com/tradingtransportlab/ttl/packages/protocol/genpb;pb";
+
+// MessageType enumerates the logical trading message classes. All transports
+// exchange the SAME set of message types so the benchmark never compares
+// different application semantics (PRD §7, §32).
+enum MessageType {
+  MESSAGE_TYPE_UNSPECIFIED = 0;
+  MESSAGE_TYPE_MARKET_DATA = 1;
+  MESSAGE_TYPE_NEW_ORDER = 2;
+  MESSAGE_TYPE_CANCEL_ORDER = 3;
+  MESSAGE_TYPE_ORDER_ACK = 4;
+  MESSAGE_TYPE_EXECUTION_REPORT = 5;
+  MESSAGE_TYPE_POSITION_UPDATE = 6;
+  MESSAGE_TYPE_RISK_UPDATE = 7;
+  MESSAGE_TYPE_HEARTBEAT = 8;
+  MESSAGE_TYPE_CONTROL = 9;
+  MESSAGE_TYPE_PING = 10; // skeleton/echo probe
+  MESSAGE_TYPE_PONG = 11; // skeleton/echo reply
+}
+
+// Channel records which transport path actually carried the message, so
+// stream vs datagram delivery can be analysed after the fact (PRD §9.3, §18).
+enum Channel {
+  CHANNEL_UNSPECIFIED = 0;
+  CHANNEL_STREAM = 1;   // reliable ordered: WS conn / WebRTC ordered DC / WT bidi stream
+  CHANNEL_DATAGRAM = 2; // loss-tolerant: WebRTC unordered DC / WT datagram
+}
+
+// Envelope is the single wire message shared by every transport. The only
+// thing that differs between transports is which one carries this envelope.
+message Envelope {
+  string experiment_id = 1;
+  uint64 connection_id = 2;
+  uint64 sequence_number = 3;
+
+  // Monotonic clock ticks in the SENDER's clock domain, nanoseconds.
+  // NOT google.protobuf.Timestamp (that is wall-clock only). Meaningful only
+  // relative to other readings from the same clock domain (PRD §13, §14).
+  int64 t_send_ns = 4;
+
+  MessageType message_type = 5;
+  uint32 payload_size = 6;
+  Channel channel = 7;
+  bytes payload = 8;
+
+  // Optional: server-measured processing duration (ns), echoed back so a
+  // browser client can compute (rtt - server_processing)/2 (PRD §14).
+  int64 server_processing_ns = 9;
+}

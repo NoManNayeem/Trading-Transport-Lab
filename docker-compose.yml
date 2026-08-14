@@ -1,0 +1,64 @@
+# Trading Transport Lab dev environment (PRD §24).
+# The gateway/lab container is privileged with NET_ADMIN so tc/netem and
+# ip netns work inside Docker Desktop's Linux VM (netem host decision).
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+    container_name: ttl-gateway
+    # Required for tc/netem + network namespaces (PRD §22 warning: never on prod).
+    cap_add: [NET_ADMIN]
+    ports:
+      - "8080:8080"       # WebSocket + WebRTC signaling (TCP)
+      - "8443:8443/udp"   # WebTransport / HTTP-3 (QUIC/UDP)
+    volumes:
+      - ./infra/certs:/app/infra/certs:ro
+      - ./data:/app/data
+      - ./experiments:/app/experiments:ro
+    environment:
+      TTL_HTTP_ADDR: ":8080"
+      TTL_WT_ADDR: ":8443"
+      TTL_CERT: "/app/infra/certs/localhost.pem"
+      TTL_KEY: "/app/infra/certs/localhost-key.pem"
+      TTL_CERT_HASH: "/app/infra/certs/localhost.hash"
+      TTL_PROFILES: "/app/experiments"
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+    container_name: ttl-web
+    ports:
+      - "5173:5173"   # browser client (open http://localhost:5173)
+    depends_on: [gateway]
+
+  postgres:
+    image: postgres:18
+    container_name: ttl-postgres
+    environment:
+      POSTGRES_USER: ttl
+      POSTGRES_PASSWORD: ttl
+      POSTGRES_DB: ttl
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  prometheus:
+    # Researched current: prom/prometheus:v3.13 (LTS). Use :latest for pullability.
+    image: prom/prometheus:latest
+    container_name: ttl-prometheus
+    ports: ["9090:9090"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    # Researched current: grafana/grafana:13. Use :latest for pullability.
+    image: grafana/grafana:latest
+    container_name: ttl-grafana
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:

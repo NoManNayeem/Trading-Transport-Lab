@@ -1,0 +1,16 @@
+# Experiment G — Mixed traffic (PRD §16). The most important experiment:
+# does high-volume market data interfere with low-rate orders/exec/risk?
+# The per-stream metrics breakdown (metrics.StreamResult) answers this directly.
+name: G-mixed
+description: High market-data volume mixed with orders/executions/risk; watch per-stream tail latency.
+workload: market-open
+transports: [websocket, webrtc, webtransport]
+repetitions: 10
+sweep:
+  param: loss_percent
+  values: [0, 1, 5]
+network:
+  latency_ms: 25
+  jitter_ms: 5
+  loss_percent: 0
+  bandwidth_mbps: 0

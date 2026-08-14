@@ -1,0 +1,16 @@
+# Experiment F — Burst traffic (PRD §16). Latency spike, loss, recovery,
+# queue buildup. Uses the high-burst market-open profile.
+name: F-burst
+description: Market-open burst profile (500K msg/s market data) under mild loss.
+workload: market-open
+transports: [websocket, webrtc, webtransport]
+repetitions: 10
+sweep:
+  param: loss_percent
+  values: [0, 1]
+network:
+  latency_ms: 25
+  jitter_ms: 5
+  loss_percent: 0
+  bandwidth_mbps: 0
+notes: "500K msg/s requires the batched sender path; the pacing loop approximates it (see loadgen docs)."

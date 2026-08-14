@@ -1,0 +1,20 @@
+{
+  "name": "trading-transport-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reproducible benchmark comparing WebSocket, WebRTC, and WebTransport/QUIC under trading workloads",
+  "workspaces": [
+    "apps/web",
+    "apps/dashboard"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w apps/web",
+    "dev:dashboard": "npm run dev -w apps/dashboard",
+    "build": "npm run build -w apps/web && npm run build -w apps/dashboard",
+    "test": "npm run test -w apps/web",
+    "proto:gen": "buf generate"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

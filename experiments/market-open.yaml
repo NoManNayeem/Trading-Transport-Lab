@@ -1,0 +1,25 @@
+# PRD §11 — high-burst market-open profile. Used for burst/mixed experiments.
+# NOTE: 500K msg/s requires the batched sender path; see loadgen docs.
+name: market-open
+duration_seconds: 60
+random_seed: 777
+
+market_data:
+  rate_per_second: 500000
+  message_size_bytes: 512
+  reliable: false   # loss-tolerant: exercises datagram vs stream (PRD §18)
+
+orders:
+  rate_per_second: 5000
+  message_size_bytes: 192
+  reliable: true
+
+executions:
+  rate_per_second: 5000
+  message_size_bytes: 220
+  reliable: true
+
+risk:
+  rate_per_second: 100
+  message_size_bytes: 128
+  reliable: true
