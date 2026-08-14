@@ -11,8 +11,6 @@ dist/
 apps/web/dist/
 apps/dashboard/dist/
 
-# ---- Docs ----
-docs/
 
 # ---- Go ----
 /bin/
