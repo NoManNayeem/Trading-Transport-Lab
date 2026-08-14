@@ -1,27 +1,26 @@
 # Screenshots
 
-Capture UI screenshots here and reference them from the root README. Suggested
-filenames (referenced by the README's responsive `<img>` tags):
+Images referenced by the root README.
 
-| File | What to capture |
-|------|-----------------|
+| File | What it shows |
+|------|---------------|
+| `report.svg` | Benchmark report (p50 / p99 / p99.9 / throughput per run) — generated **without a browser** |
 | `benchmark.png` | Benchmark tab — feature detection + RTT probe / workload table |
-| `dashboard.png` | Live dashboard tab — streaming per-class throughput chart + table |
-| `terminal.png` | Trading terminal tab — market data / order blotter / positions |
-| `report.png` | Generated HTML report (`ttl report generate`) — overview + charts |
-| `cli.png` | Terminal showing `ttl experiment run` + `ttl results list` |
+| `dashboard.png` | Live dashboard tab — streaming per-class throughput + stat tiles |
+| `terminal.png` | Trading terminal tab — synthetic market data / order blotter / positions |
 
-`report.svg` here is generated **without a browser**:
+## Regenerating
+
+`report.svg` is browserless — regenerate any time:
 
 ```bash
 ttl report generate --latest 12 --output screenshots/report.svg
 ```
 
-Ways to capture the PNGs (no CLI browser access needed for the first two):
-- **In-app**: open the **Reports** tab and click **Download PNG / PDF** (runs in-page; works even if CLI/headless Chrome is org-restricted).
-- **OS screenshot**: deep-link a tab via `http://localhost:5173/?view=dashboard&auto=1` and use your OS screenshot tool.
-- **Automated**: `bash scripts/capture-screenshots.sh` (needs headless Chrome/Chromium).
+The PNGs are captured from the running app (http://localhost:5173):
 
-Tips:
-- Use a ~1440px-wide window; PNG. The README renders them at responsive widths.
-- Dark mode matches the app's default theme.
+- **In-app**: the Reports tab has **Download PNG / PDF** buttons (run in-page — work even if CLI/headless Chrome is restricted).
+- **OS screenshot**: deep-link a tab, e.g. `http://localhost:5173/?view=dashboard&auto=1`, and use your OS screenshot tool.
+- **Automated**: `bash scripts/capture-screenshots.sh` (requires headless Chrome/Chromium).
+
+Tip: use a ~1440px-wide window; the README renders images at responsive widths. Dark mode matches the app's default theme.
